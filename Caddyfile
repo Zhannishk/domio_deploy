@@ -1,0 +1,19 @@
+domio.rest {
+	encode zstd gzip
+
+	# Collected Django static files (admin styles, API docs assets), written by the backend container.
+	handle /static/* {
+		root * /srv
+		file_server
+	}
+
+	# Only the API is exposed from Django. Django's own /admin/ is not routed publicly.
+	handle /api/v1/* {
+		reverse_proxy backend:8000
+	}
+
+	# Everything else is the Next.js app, including its own /api/proxy routes.
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

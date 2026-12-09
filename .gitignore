@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+backend/.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.sqlite3
+
+# Django / media
+backend/media_private/
+backend/staticfiles/
+backend/static/
+
+# Node / Next.js
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/playwright-report/
+frontend/test-results/
+frontend/coverage/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+!.env.prod.example
