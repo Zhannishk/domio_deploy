@@ -1,0 +1,28 @@
+# DOMIO — synthetic release (Practicum 12, rule D1 evidence)
+# Put this file in the repository at: .github/workflows/synthetic-release.yml
+# It deploys nothing and uses no secrets or customer data. GitHub itself records
+# the run: actor, commit SHA, UTC start time and outcome (success/failure).
+name: synthetic-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record release.deploy event (synthetic)
+        run: |
+          echo "event=release.deploy"
+          echo "environment=synthetic-staging"
+          echo "actor=${GITHUB_ACTOR}"
+          echo "commit=${GITHUB_SHA::7}"
+          echo "run_id=${GITHUB_RUN_ID}"
+          echo "time_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "result=success"
