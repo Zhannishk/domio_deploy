@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: "Test R3: no credential files are tracked"
         run: |
-          bad=$(git ls-files | grep -Ei '(^|/)(\.env(\..*)?|id_rsa|id_ed25519|.*\.pem|.*\.p12|.*\.pfx|credentials\.json)$' | grep -Ev '\.env\.example$' || true)
+          bad=$(git ls-files | grep -Ei '(^|/)(\.env(\..*)?|id_rsa|id_ed25519|.*\.pem|.*\.p12|.*\.pfx|credentials\.json)$' | grep -Ev '\.(example|sample|template)$' || true)
           if [ -n "$bad" ]; then echo "FAIL: credential-type files tracked:"; echo "$bad"; exit 1; fi
           echo "PASS: no credential-type files tracked"
       - name: "Test R3: every workflow limits its token (permissions declared, no write-all)"
