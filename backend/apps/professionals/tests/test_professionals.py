@@ -10,6 +10,7 @@ from apps.professionals.models import (
     AssignmentStatus,
     ProfessionalCategory,
     ProfessionalProfile,
+    ProfessionalQualificationDocument,
     ProfessionalStatus,
 )
 from apps.roles.models import RoleCode
@@ -41,7 +42,13 @@ def verified_lawyer(parties, make_user):
     profile = ProfessionalProfile.objects.create(
         user=parties["lawyer_user"], category=ProfessionalCategory.LAWYER, display_name="Тимур Касымов",
     )
+    # Verification requires qualification evidence (business rule in services.review_profile).
+    ProfessionalQualificationDocument.objects.create(
+        profile=profile, storage_key=f"test/qualification/{profile.pk}.pdf", original_filename="licence.pdf",
+        content_type="application/pdf", size_bytes=1024, sha256="0" * 64,
+    )
     services.review_profile(profile=profile, admin=parties["admin"], status=ProfessionalStatus.VERIFIED)
+    profile.refresh_from_db()
     return profile
 
 

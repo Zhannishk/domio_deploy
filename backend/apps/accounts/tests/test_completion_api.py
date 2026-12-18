@@ -6,6 +6,7 @@ Covers: listing → offer → accept → terms approval → tasks → completion
 from decimal import Decimal
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.listings.models import ListingStatus
 from apps.roles.models import RoleCode
@@ -30,6 +31,10 @@ def test_full_offer_to_completion_journey(make_listing, make_user, as_user):
     assert accepted.status_code == 201
     deal_id = accepted.json()["id"]
 
+    proposed = buyer_client.post(f"/api/v1/deals/{deal_id}/terms/",
+                                 {"price": "39000000.00", "payment_method": "CASH"}, format="json")
+    assert proposed.status_code == 201
+
     terms = buyer_client.get(f"/api/v1/deals/{deal_id}/terms/").json()
     assert len(terms) == 1 and Decimal(terms[0]["price"]) == Decimal("39000000.00")
     terms_id = terms[0]["id"]
@@ -42,9 +47,25 @@ def test_full_offer_to_completion_journey(make_listing, make_user, as_user):
     deal = seller_client.get(f"/api/v1/deals/{deal_id}/").json()
     assert deal["current_terms"]["status"] == "ACCEPTED"
 
-    for target in ("DOCUMENT_PREPARATION", "PROFESSIONAL_REVIEW", "PAYMENT_PROCESS", "REGISTRATION"):
+    def pay(kind):
+        """Buyer uploads a receipt into the deal and claims the payment; the seller confirms receipt."""
+        payment = next(p for p in buyer_client.get(f"/api/v1/deals/{deal_id}/payments/").json()
+                       if p["kind"] == kind and p["status"] == "OBLIGATION")
+        receipt = SimpleUploadedFile(f"{kind.lower()}.pdf", b"%PDF-1.4 synthetic receipt", content_type="application/pdf")
+        upload = buyer_client.post(f"/api/v1/deals/{deal_id}/documents/",
+                                   {"category": "PAYMENT_RECEIPT", "file": receipt}, format="multipart")
+        assert upload.status_code == 201
+        assert buyer_client.post(f"/api/v1/deals/{deal_id}/payments/{payment['id']}/claim/",
+                                 {"receipt_version_id": upload.json()["id"]}, format="json").status_code == 200
+        assert seller_client.post(f"/api/v1/deals/{deal_id}/payments/{payment['id']}/confirm/").status_code == 200
+
+    pay("DEPOSIT")
+    for target in ("DOCUMENT_PREPARATION", "PROFESSIONAL_REVIEW", "PAYMENT_PROCESS"):
         assert seller_client.post(f"/api/v1/deals/{deal_id}/transition/", {"status": target},
                                   format="json").status_code == 200
+    pay("FULL_PAYMENT")
+    assert seller_client.post(f"/api/v1/deals/{deal_id}/transition/", {"status": "REGISTRATION"},
+                              format="json").status_code == 200
 
     tasks = seller_client.get(f"/api/v1/deals/{deal_id}/tasks/").json()
     for task in tasks:

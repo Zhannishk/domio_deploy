@@ -472,11 +472,15 @@ def create_task(*, deal: Deal, actor, title: str, stage: str, mandatory: bool, a
 
 
 def stage_progress(deal: Deal) -> dict[str, bool]:
-    """A stage is complete when every mandatory task in it is DONE."""
+    """A stage is complete when every mandatory task in it is DONE.
+
+    A stage that holds only optional tasks (PROFESSIONAL_REVIEW in a cash deal) has nothing mandatory open,
+    so it is complete. Requiring a mandatory task to exist made every default-checklist deal uncompletable.
+    """
     progress: dict[str, bool] = {}
     for stage in checklist.DEFAULT_STAGES:
         mandatory = deal.tasks.filter(stage=stage, mandatory=True)
-        progress[stage] = mandatory.exists() and not mandatory.exclude(status=TaskStatus.DONE).exists()
+        progress[stage] = not mandatory.exclude(status=TaskStatus.DONE).exists()
     return progress
 
 
