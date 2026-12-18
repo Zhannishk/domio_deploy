@@ -81,7 +81,7 @@ export function CreateListingForm() {
       price: "",
       currency: "KZT",
       description: "",
-      district: "",
+      district: undefined, // no district until the user picks one; the schema reports it as required
       address: "",
       rooms: "",
       total_area: "",

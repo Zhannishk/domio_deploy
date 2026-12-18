@@ -41,7 +41,7 @@ function rangeError(f: Filters): string | null {
     [f.price_min, f.price_max],
   ];
   const invalid = pairs.some(([low, high]) => low !== "" && high !== "" && Number(low) > Number(high));
-  return invalid ? ruApp.shared.rangeInvalid : null;
+  return invalid ? ruApp.listings.rangeInvalid : null;
 }
 
 export function CatalogClient() {

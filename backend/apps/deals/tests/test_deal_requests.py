@@ -118,8 +118,8 @@ def test_accept_creates_deal_and_closes_other_requests(listing, parties):
     assert accepted.status == DealRequestStatus.ACCEPTED
     assert other.status == DealRequestStatus.UNAVAILABLE
     assert listing.status == ListingStatus.UNDER_DEAL
-    # Accepting is an agreement to START the process, so the proposed price is only the initial terms version.
-    assert deal.terms_versions.get(version_number=1).price == Decimal("49000000.00")
+    # Accepting is an agreement to START the process: no terms version exists until a party proposes one.
+    assert not deal.terms_versions.exists()
     assert deal.current_terms is None  # not accepted until both parties approve
 
 

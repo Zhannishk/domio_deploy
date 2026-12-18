@@ -240,7 +240,6 @@ export const ruApp = {
     taskCreated: "Задача добавлена.",
     commentsEmpty: "Комментариев пока нет.",
     commentPlaceholder: "Напишите комментарий участникам сделки",
-    activityEmpty: "Пока нет событий.",
     documentsEmpty: "Документов пока нет.",
     documentUpload: "Загрузить документ",
     documentCategory: "Категория",

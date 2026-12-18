@@ -57,4 +57,6 @@ def test_admin_can_assign_professional_role(as_user, admin, make_user):
 def test_admin_cannot_revoke_own_admin_role(as_user, admin):
     client = as_user(admin)
     response = client.delete(f"/api/v1/admin-api/users/{admin.pk}/roles/?code=ADMIN")
-    assert response.status_code == 409
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "self_admin_revoke"
+    assert user_has_role(admin, RoleCode.ADMIN)

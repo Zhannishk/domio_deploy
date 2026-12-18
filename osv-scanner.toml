@@ -1,0 +1,32 @@
+# G3 override register (osv-scanner). Each entry is a time-limited, owned exception.
+# Rule: approved by Utemuratova Zhaniya in a reviewed PR, max 30 days, and the matching
+# risk-register row is updated. When ignoreUntil passes, G3 fails again.
+
+# postcss is pulled in by next@15 at build time only; it processes CSS the team writes,
+# not user input. The fix requires next@16 (breaking). Owner of the upgrade: Yermek Daryn.
+[[IgnoredVulns]]
+id = "GHSA-qx2v-qp2m-jg93"
+ignoreUntil = 2027-01-17
+reason = "postcss via next@15, build-time only; next@16 upgrade owned by Yermek Daryn"
+
+[[IgnoredVulns]]
+id = "GHSA-6g55-p6wh-862q"
+ignoreUntil = 2027-01-17
+reason = "postcss via next@15, build-time only; next@16 upgrade owned by Yermek Daryn"
+
+[[IgnoredVulns]]
+id = "GHSA-fxqj-rqcc-2cmp"
+ignoreUntil = 2027-01-17
+reason = "postcss via next@15, build-time only; next@16 upgrade owned by Yermek Daryn"
+
+[[IgnoredVulns]]
+id = "GHSA-r28c-9q8g-f849"
+ignoreUntil = 2027-01-17
+reason = "postcss via next@15, build-time only; next@16 upgrade owned by Yermek Daryn"
+
+# zod validates the login, register, listing and deal forms in the user's own browser;
+# the server re-validates with DRF serializers. The fix is zod@4 (breaking API).
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+ignoreUntil = 2027-01-17
+reason = "zod@3 client-side form validation only, server re-validates; zod@4 migration owned by Utemuratova Zhaniya"

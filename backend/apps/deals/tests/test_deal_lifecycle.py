@@ -27,7 +27,11 @@ def deal(make_listing, parties):
     listing = make_listing(parties["seller"], price="50000000.00")
     req = services.create_deal_request(listing_id=listing.pk, buyer=parties["buyer"],
                                        proposed_price=Decimal("50000000.00"))
-    return services.accept_deal_request(request_id=req.pk, seller=parties["seller"])
+    deal = services.accept_deal_request(request_id=req.pk, seller=parties["seller"])
+    # Acceptance creates no terms; the buyer proposes the first version, as in the product flow.
+    services.propose_terms(deal=deal, user=parties["buyer"], fields=_terms_fields())
+    deal.refresh_from_db()
+    return deal
 
 
 def _terms_fields(price="50000000.00", method="CASH", **extra):
@@ -95,14 +99,18 @@ def test_cannot_move_to_document_preparation_without_accepted_terms(deal, partie
     assert exc.value.code == "terms_not_accepted"
 
 
-def test_valid_transition_chain_after_terms_accepted(deal, parties):
+def test_deposit_must_be_confirmed_before_document_preparation(deal, parties):
     v1 = deal.terms_versions.get(version_number=1)
     services.approve_terms(terms=v1, user=parties["buyer"], approved=True)
     services.approve_terms(terms=v1, user=parties["seller"], approved=True)
     deal.refresh_from_db()
-    for target in (DealStatus.DOCUMENT_PREPARATION, DealStatus.PROFESSIONAL_REVIEW,
-                   DealStatus.PAYMENT_PROCESS, DealStatus.REGISTRATION):
-        deal = services.transition_deal(deal=deal, actor=parties["seller"], target=target)
+    with pytest.raises(InvalidTransitionError) as exc:
+        services.transition_deal(deal=deal, actor=parties["seller"], target=DealStatus.DOCUMENT_PREPARATION)
+    assert exc.value.code == "deposit_not_confirmed"
+
+
+def test_valid_transition_chain_after_terms_accepted(deal, parties):
+    deal = _drive_to_registration(deal, parties)
     assert deal.status == DealStatus.REGISTRATION
 
 
@@ -147,15 +155,38 @@ def test_outsider_cannot_transition(deal, parties):
 
 # ------------------------------------------------------------------ tasks and completion
 
-def _drive_to_registration(deal, parties):
+def _pay(deal, kind, parties):
+    """Buyer claims the open payment of this kind with a receipt in the deal; the seller confirms it."""
+    from apps.deals.models import DealPayment, PaymentStatus
+    from apps.documents.models import Document, DocumentCategory
+
+    payment = DealPayment.objects.get(deal=deal, kind=kind, status=PaymentStatus.OBLIGATION)
+    receipt = Document.objects.create(deal=deal, category=DocumentCategory.PAYMENT_RECEIPT,
+                                      title=f"{kind} receipt", uploaded_by=parties["buyer"])
+    services.claim_payment(deal=deal, payment_id=payment.pk, user=parties["buyer"], receipt_document=receipt)
+    services.confirm_payment(deal=deal, payment_id=payment.pk, user=parties["seller"])
+    deal.refresh_from_db()
+    return deal
+
+
+def _accept_terms_and_pay_deposit(deal, parties):
+    from apps.deals.models import PaymentKind
+
     v1 = deal.terms_versions.get(version_number=1)
     services.approve_terms(terms=v1, user=parties["buyer"], approved=True)
     services.approve_terms(terms=v1, user=parties["seller"], approved=True)
     deal.refresh_from_db()
-    for target in (DealStatus.DOCUMENT_PREPARATION, DealStatus.PROFESSIONAL_REVIEW,
-                   DealStatus.PAYMENT_PROCESS, DealStatus.REGISTRATION):
+    return _pay(deal, PaymentKind.DEPOSIT, parties)
+
+
+def _drive_to_registration(deal, parties):
+    from apps.deals.models import PaymentKind
+
+    deal = _accept_terms_and_pay_deposit(deal, parties)
+    for target in (DealStatus.DOCUMENT_PREPARATION, DealStatus.PROFESSIONAL_REVIEW, DealStatus.PAYMENT_PROCESS):
         deal = services.transition_deal(deal=deal, actor=parties["seller"], target=target)
-    return deal
+    deal = _pay(deal, PaymentKind.FULL_PAYMENT, parties)
+    return services.transition_deal(deal=deal, actor=parties["seller"], target=DealStatus.REGISTRATION)
 
 
 def _complete_all_tasks(deal, user):

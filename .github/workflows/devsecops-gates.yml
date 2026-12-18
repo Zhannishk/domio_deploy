@@ -7,6 +7,11 @@
 #                       first lock file exists, then blocks)
 #   policy-test      -> Test stage: Week 5-6 scenario "leaked CI credential" (R3)
 #                       turned into a test that fails the build
+#   backend-tests    -> Test stage: the Django suite, including the negative access tests
+#                       for C1 (outsider cannot read/download a deal document), C2 (revoked
+#                       professional loses access) and I2 (upload signature/size/type checks).
+#                       Runs against a throwaway Postgres with synthetic data only.
+#   frontend-build   -> Build stage: type check and production build from the lock file
 name: devsecops-gates
 
 on:
@@ -78,3 +83,52 @@ jobs:
           done
           [ "$fail" -eq 0 ] && echo "PASS: all workflows declare a limited token"
           exit $fail
+
+  backend-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: domio
+          POSTGRES_USER: domio
+          POSTGRES_PASSWORD: ci-only-throwaway
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U domio" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PASSWORD: ci-only-throwaway
+      DJANGO_SECRET_KEY: ci-only-not-a-secret-0123456789abcdef
+      CELERY_TASK_ALWAYS_EAGER: "1"
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned dependencies
+        run: pip install -r requirements.txt
+      - name: Run the test suite (fails the build on any failure)
+        run: python -m pytest -rA
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install from the lock file
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Type check
+        run: npm run typecheck
+      - name: Production build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
